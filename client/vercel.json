@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://REMPLACE-PAR-TON-API.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://campuslink-ek4e.onrender.com/api/:path*" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
