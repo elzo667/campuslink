@@ -1,0 +1,14 @@
+{
+  "name": "campuslink",
+  "version": "2.0.0",
+  "private": true,
+  "description": "CampusLink — plateforme sociale et entrepreneuriale réservée aux étudiants de l'UQO (projet de synthèse)",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "setup": "npm --prefix server run setup",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "test": "npm --prefix server test && npm --prefix client test"
+  }
+}

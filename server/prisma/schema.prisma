@@ -1,0 +1,131 @@
+// CampusLink — modèle de données (PostgreSQL).
+// Les colonnes gardent les noms du cahier des charges (snake_case) via @map ;
+// le code TypeScript utilise du camelCase.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PublicationType {
+  produit
+  service
+  logement
+  emploi
+  evenement
+  question
+}
+
+enum TokenKind {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  nom             String    @db.VarChar(100)
+  emailUqo        String    @unique @map("email_uqo") @db.VarChar(150)
+  motDePasseHash  String    @map("mot_de_passe_hash")
+  programme       String?   @db.VarChar(150)
+  competences     String?   @db.VarChar(500)
+  bio             String?   @db.VarChar(500)
+  nouveauArrivant Boolean   @default(false) @map("nouveau_arrivant")
+  photoUrl        String?   @map("photo_url")
+  emailVerifieLe  DateTime? @map("email_verifie_le") @db.Timestamptz(6)
+  creeLe          DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
+
+  publications     Publication[]
+  comments         Comment[]
+  likes            Like[]
+  messagesEnvoyes  Message[]   @relation("Expediteur")
+  messagesRecus    Message[]   @relation("Destinataire")
+  tokens           AuthToken[]
+
+  @@map("users")
+}
+
+model Publication {
+  id          Int             @id @default(autoincrement())
+  auteurId    Int             @map("auteur_id")
+  type        PublicationType
+  titre       String          @db.VarChar(200)
+  description String
+  // Champs spécifiques au type (prix, localisation, date…) : JSONB flexible.
+  metadata    Json            @default("{}")
+  creeLe      DateTime        @default(now()) @map("cree_le") @db.Timestamptz(6)
+
+  auteur   User      @relation(fields: [auteurId], references: [id], onDelete: Cascade)
+  comments Comment[]
+  likes    Like[]
+  messages Message[]
+
+  @@index([type, creeLe(sort: Desc)], map: "idx_publications_type_date")
+  @@index([creeLe(sort: Desc)], map: "idx_publications_date")
+  @@index([auteurId], map: "idx_publications_auteur")
+  @@index([metadata], type: Gin, map: "idx_publications_metadata")
+  @@map("publications")
+}
+
+model Comment {
+  id            Int      @id @default(autoincrement())
+  publicationId Int      @map("publication_id")
+  auteurId      Int      @map("auteur_id")
+  contenu       String
+  creeLe        DateTime @default(now()) @map("cree_le") @db.Timestamptz(6)
+
+  publication Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  auteur      User        @relation(fields: [auteurId], references: [id], onDelete: Cascade)
+
+  @@index([publicationId, creeLe], map: "idx_comments_publication")
+  @@map("comments")
+}
+
+model Like {
+  id            Int @id @default(autoincrement())
+  publicationId Int @map("publication_id")
+  auteurId      Int @map("auteur_id")
+
+  publication Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  auteur      User        @relation(fields: [auteurId], references: [id], onDelete: Cascade)
+
+  @@unique([publicationId, auteurId])
+  @@map("likes")
+}
+
+model Message {
+  id             Int       @id @default(autoincrement())
+  expediteurId   Int       @map("expediteur_id")
+  destinataireId Int       @map("destinataire_id")
+  publicationId  Int?      @map("publication_id")
+  contenu        String
+  envoyeLe       DateTime  @default(now()) @map("envoye_le") @db.Timestamptz(6)
+  luLe           DateTime? @map("lu_le") @db.Timestamptz(6)
+
+  expediteur   User         @relation("Expediteur", fields: [expediteurId], references: [id], onDelete: Cascade)
+  destinataire User         @relation("Destinataire", fields: [destinataireId], references: [id], onDelete: Cascade)
+  publication  Publication? @relation(fields: [publicationId], references: [id], onDelete: SetNull)
+
+  @@index([expediteurId, destinataireId, envoyeLe(sort: Desc)], map: "idx_messages_paire")
+  @@index([destinataireId, luLe], map: "idx_messages_non_lus")
+  @@map("messages")
+}
+
+// Jetons à usage unique (vérification du courriel, réinitialisation du mot de passe).
+// Seul le hachage SHA-256 du jeton est conservé en base.
+model AuthToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  kind      TokenKind
+  tokenHash String    @unique @map("token_hash")
+  expireLe  DateTime  @map("expire_le") @db.Timestamptz(6)
+  creeLe    DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind], map: "idx_auth_tokens_user")
+  @@map("auth_tokens")
+}
